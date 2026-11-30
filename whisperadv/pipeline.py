@@ -32,12 +32,17 @@ def run(
     fmt: Optional[str] = None,
     keep_temp: bool = False,
     to_tw: bool = True,
+    engine: Optional[str] = None,
+    context: str = "",
     reporter=None,
 ) -> List[str]:
     """執行完整 pipeline，回傳產生的字幕檔路徑清單。
 
     output：字幕輸出前綴（不含副檔名）；預設與輸入同目錄同檔名。
     separate：是否做人聲分離（背景音很乾淨的檔可關閉以加速）。
+    engine：辨識引擎（whisper / qwen）；省略時取自 config.ASR_ENGINE。
+    context：領域熱詞（空白分隔），僅 Qwen 引擎使用，可提升專有名詞準確度。
+    fmt：vtt / srt / both / txt；txt 即聽打模式（一句一行、無時間軸）。
     reporter：進度回報器；None 時不輸出進度。
     """
     src = Path(input_path)
@@ -47,6 +52,9 @@ def run(
     reporter = reporter or NullReporter()
     fmt = fmt or config.DEFAULT_FORMAT
     out_base = output or str(src.with_suffix(""))
+
+    engine_name = (engine or config.ASR_ENGINE or "whisper").strip().lower()
+    model = model or transcriber.default_model_for(engine_name)
 
     stages = ["抽取音軌"]
     if separate:
@@ -58,7 +66,8 @@ def run(
         with reporter:
             reporter.header({
                 "輸入": src.name,
-                "模型": model or config.WHISPER_MODEL,
+                "引擎": "Qwen3-ASR" if engine_name.startswith("qwen") else "Whisper",
+                "模型": model,
                 "人聲分離": ("是（%s）" % (device or config.SEPARATION_DEVICE)) if separate else "否",
                 "格式": fmt,
             })
@@ -83,7 +92,10 @@ def run(
                 # 3) 語音辨識
                 reporter.start_stage("語音辨識")
                 with _quiet_if(reporter.live):
-                    result = transcriber.transcribe(speech, model=model, language=language)
+                    result = transcriber.transcribe(
+                        speech, model=model, language=language,
+                        engine=engine_name, context=context,
+                    )
                 segments = result.get("segments", [])
                 # 中文才做簡→繁（台灣用語）轉換，避免動到其他語言。
                 if to_tw and result.get("language") == "zh":

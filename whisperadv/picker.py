@@ -163,20 +163,38 @@ def select_file(files: List[Path], title: str = "選擇要加字幕的檔案",
 
 
 def select_mode(console: Console = None) -> Optional[str]:
-    """選擇路線：'sub'（產生字幕）或 'burn'（燒錄字幕）。取消則 None。"""
+    """選擇路線：'sub'（產生字幕）/ 'burn'（燒錄字幕）/ 'dictate'（聽打模式）。"""
     console = console or Console()
     modes = [
-        ("sub", "產生字幕    影片/音檔 → 辨識 → 字幕檔"),
+        ("sub", "產生字幕    影片/音檔 → 辨識 → 字幕檔（含時間軸）"),
+        ("dictate", "聽打模式    影片/音檔 → 純文字稿（一句一行、無時間軸）"),
         ("burn", "燒錄字幕    影片 + 字幕 → 內嵌字幕影片"),
     ]
     idx = _menu([label for _k, label in modes], "選擇要做什麼", _NAV, console)
     return None if idx is None else modes[idx][0]
 
 
-def select_model(console: Console = None) -> Optional[str]:
-    """選擇 Whisper 模型。回傳 repo id，取消則 None。"""
+def select_engine(console: Console = None) -> Optional[str]:
+    """選擇辨識引擎。中文建議 qwen、英文建議 whisper。取消則 None。"""
     console = console or Console()
-    models = config.WHISPER_MODELS
+    engines = [
+        ("qwen", "Qwen3-ASR \t中文首選（CER 遠勝 whisper，不會跳針）"),
+        ("whisper", "Whisper    \t英文首選；中文長音檔易跳針"),
+    ]
+    labels = [label for _k, label in engines]
+    idx = _menu(labels, "選擇辨識引擎（中文用 Qwen、英文用 Whisper）", _NAV, console)
+    return None if idx is None else engines[idx][0]
+
+
+def select_model(engine: str = "whisper", console: Console = None) -> Optional[str]:
+    """選擇辨識模型。engine 為 whisper 或 qwen。回傳 repo id，取消則 None。"""
+    console = console or Console()
+    if (engine or "").strip().lower().startswith("qwen"):
+        models = config.QWEN_MODELS
+        title = "選擇 Qwen3-ASR 模型（中文）"
+    else:
+        models = config.WHISPER_MODELS
+        title = "選擇 Whisper 模型（英文）"
     labels = [f"{name:<9} {desc}" for name, _repo, desc in models]
-    idx = _menu(labels, "選擇辨識模型", _NAV, console)
+    idx = _menu(labels, title, _NAV, console)
     return None if idx is None else models[idx][1]
