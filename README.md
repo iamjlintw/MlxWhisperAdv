@@ -127,15 +127,70 @@ python3 -m venv .venv
 
 ### 給 AI agent 使用
 
-本專案附一個 skill，讓 AI agent 直接叫用而不進 TUI：
+本專案附一個符合 Agent Skills 規範的 skill，讓 AI agent 直接叫用，不必進 TUI。
 
-- 說明：`skills/transcribe-audio/SKILL.md`
-- 入口：`skills/transcribe-audio/scripts/transcribe.sh`
+| 檔案 | 用途 |
+|---|---|
+| `skills/transcribe-audio/SKILL.md` | 給 agent 讀的說明：何時用、引擎怎麼選、參數、驗收方式 |
+| `skills/transcribe-audio/scripts/transcribe.sh` | 入口腳本，自動推算專案位置，可整包搬移 |
+
+#### 安裝到 agent
+
+skill 放在 repo 的 `skills/` 下，**agent 不會自動發現**，要手動接到它會掃描的路徑：
 
 ```bash
-skills/transcribe-audio/scripts/transcribe.sh 影片.mp4 --dictation --language zh --json
-# 末尾輸出：{"ok": true, "outputs": ["..."]}
+# 1) 先取得 repo 的絕對路徑（在 repo 根目錄下執行）
+REPO=$(pwd)
+
+# 2) 全域安裝：所有專案都可用（符號連結，repo 更新後自動跟著新）
+ln -s "$REPO/skills/transcribe-audio" ~/.pi/agent/skills/transcribe-audio
+
+# 3) 或者只給某個專案用（先 cd 到那個專案，再指回 $REPO 的絕對路徑）
+mkdir -p .pi/skills
+ln -s "$REPO/skills/transcribe-audio" .pi/skills/transcribe-audio
 ```
+
+> Pi 也接受 `.agents/skills/` 位置；其他 agent 工具請參考它自己的 skill 目錄設定。
+
+#### 呼叫
+
+```bash
+# 相對路徑（在 repo 根目錄下）
+skills/transcribe-audio/scripts/transcribe.sh 影片.mp4 --dictation --language zh --json
+
+# 絕對路徑（從任何目錄）
+/你的路徑/MlxWhisperAdv/skills/transcribe-audio/scripts/transcribe.sh 影片.mp4 --dictation --language zh
+```
+
+成功時 stdout 最後一行是 JSON，方便程式解析：
+
+```json
+{"ok": true, "outputs": ["/Users/you/MlxWhisperAdv/output/影片.txt"]}
+```
+
+失敗時一樣給 JSON，但 `ok` 為 `false`：
+
+```json
+{"ok": false, "error": "找不到輸入檔：/path/to/missing.mp4"}
+```
+
+#### 一個完整的 agent 用法範例
+
+```bash
+REPO=/你的路徑/MlxWhisperAdv
+$REPO/skills/transcribe-audio/scripts/transcribe.sh talk.mp4 \
+    --dictation --language zh --json \
+  | tail -1 | jq -r '.outputs[]'
+# → 直接拿到文字稿路徑
+```
+
+沒有 `jq` 的話，改用 python（macOS 內建）：
+
+```bash
+... --json | tail -1 | python3 -c 'import sys,json; print(json.load(sys.stdin)["outputs"][0])'
+```
+
+詳見 `skills/transcribe-audio/SKILL.md`。
 
 ### 長音檔輔助工具
 

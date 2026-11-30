@@ -5,11 +5,23 @@ description: 把影片或音檔轉成字幕（srt/vtt）或聽打純文字稿，
 
 # 影音轉文字（本機）
 
-走 `MlxWhisperAdv`。所有辨識都在這台機器上跑，音檔不外傳。
+走 `MlxWhisperAdv`（本 skill 所屬的專案）。所有辨識都在這台機器上跑，音檔不外傳。
 
-- 專案路徑：`~/codes/tool/MlxWhisperAdv`
-- 入口腳本：`scripts/transcribe.sh`（相對本 skill 目錄）
-- 實際呼叫：`<repo>/.venv/bin/python main.py ...`
+**路徑說明**：以下用 `<repo>` 代表 MlxWhisperAdv 的專案根目錄，也就是
+`SKILL.md` 往上三層（`skills/transcribe-audio/` → `skills/` → `<repo>`）。
+專案已經 clone 在哪裡就用哪裡，不要假設固定路徑。
+
+| 東西 | 位置 |
+|---|---|
+| 入口腳本 | `<repo>/skills/transcribe-audio/scripts/transcribe.sh` |
+| 實際呼叫 | `<repo>/.venv/bin/python <repo>/main.py ...` |
+| 輔助工具 | `<repo>/check_hallucination.py`、`<repo>/split_by_silence.py`、`<repo>/merge_chunks.py` |
+
+前置條件：`<repo>/.venv` 必須存在（否則先照 `<repo>/README.md` 的安裝段做），
+且系統有 `ffmpeg`。跑之前先確認這兩個，不要再花時間除錯「找不到虛擬環境」。
+
+> 若某台機器故意把 repo 移到別處，`transcribe.sh` 會自行以腳本位置推算 repo，
+> 不需要改任何程式碼。
 
 ## 選引擎（重要）
 
@@ -28,26 +40,29 @@ description: 把影片或音檔轉成字幕（srt/vtt）或聽打純文字稿，
 | 字幕 | `--format srt` / `vtt` / `both` | 含序號與時間軸 | 上字幕、對時間 |
 | 聽打 | `--dictation`（等同 `--format txt`） | 一句一行、無時間軸 | 逐字稿、餵給寫作流程 |
 
-聽打模式的形狀與 `book/zhTW/Vn.txt` 一致（一條一句）。
+聽打模式的形狀：一條一句、不含序號與時間軸，可以直接給後續的寫作或整理流程用。
 
 ## 常用指令
 
 ```bash
-# 中文聽打（最常用）
-scripts/transcribe.sh 影片.mp4 --dictation --language zh
+# 中文聽打（最常用）；<repo> 換成實際的專案路徑
+<repo>/skills/transcribe-audio/scripts/transcribe.sh 影片.mp4 --dictation --language zh
 
 # 中文聽打 + 領域熱詞（專有名詞更準）
-scripts/transcribe.sh 影片.mp4 --dictation --language zh \
+<repo>/skills/transcribe-audio/scripts/transcribe.sh 影片.mp4 --dictation --language zh \
     --context "顯化 量子 觀察者 陽性粒子"
 
 # 英文字幕
-scripts/transcribe.sh talk.mp4 --language en --engine whisper --format srt
+<repo>/skills/transcribe-audio/scripts/transcribe.sh talk.mp4 --language en \
+    --engine whisper --format srt
 
 # 指定輸出位置
-scripts/transcribe.sh talk.mp4 --dictation --language zh --out /path/to/name
+<repo>/skills/transcribe-audio/scripts/transcribe.sh talk.mp4 --dictation \
+    --language zh --out /path/to/name
 
 # 給程式／agent 解析：結尾多印一行 JSON
-scripts/transcribe.sh talk.mp4 --dictation --language zh --json
+<repo>/skills/transcribe-audio/scripts/transcribe.sh talk.mp4 --dictation \
+    --language zh --json
 ```
 
 `--json` 成功時 stdout 最後一行是 `{"ok": true, "outputs": ["..."]}`，失敗是 `{"ok": false, "error": "..."}`。
