@@ -30,11 +30,28 @@ WHISPER_MODEL = _get("WHISPER_MODEL", "mlx-community/whisper-large-v3-mlx")
 WHISPER_MODELS = [
     ("base", "mlx-community/whisper-base-mlx", "最快，精度較低"),
     ("small", "mlx-community/whisper-small-mlx", "速度與精度平衡"),
-    ("large-v3", "mlx-community/whisper-large-v3-mlx", "最準，較慢、較吃記憶體"),
+    ("turbo", "mlx-community/whisper-large-v3-turbo", "large-v3 加速版，中英皆可"),
+    ("large-v3", "mlx-community/whisper-large-v3-mlx", "英文最準；中文長音檔易跳針"),
+]
+
+# 引擎：whisper（英文首選）/ qwen（中文首選）。
+# 中文長篇獨白請用 qwen，whisper 的 large-v3 在長音檔會反覆輸出同一句（跳針）。
+ASR_ENGINE = _get("ASR_ENGINE", "whisper")
+
+# Qwen3-ASR 模型（MLX 版，中文辨識顯著優於 whisper）。
+QWEN_MODEL = _get("QWEN_MODEL", "Qwen/Qwen3-ASR-0.6B")
+
+# TUI 的 Qwen 模型選單：(顯示名, repo id, 說明)。
+QWEN_MODELS = [
+    ("0.6B", "Qwen/Qwen3-ASR-0.6B", "輕量，中文 CER 已遠勝 whisper，速度快"),
+    ("1.7B", "Qwen/Qwen3-ASR-1.7B", "精度最高，較吃記憶體（約 2.2GB）"),
 ]
 
 # 語言：None 代表自動偵測；可設 "zh"、"en" 等。
 WHISPER_LANGUAGE = os.environ.get("WHISPER_LANGUAGE") or None
+
+# 聽打模式輸出的純文字稿檔名後置詞（一句一行、無時間軸）。
+DICTATION_SUFFIX = _get("DICTATION_SUFFIX", "")
 
 # 人聲分離計算裝置：mps（Apple GPU）/ cpu。
 SEPARATION_DEVICE = _get("SEPARATION_DEVICE", "mps")

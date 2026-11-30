@@ -3,6 +3,8 @@
 demucs>=4.0.0
 # 語音辨識：mlx-whisper（Apple Silicon GPU 原生加速）
 mlx-whisper>=0.4.0
+# 語音辨識（中文首選）：Qwen3-ASR 的 MLX 實作
+mlx-qwen3-asr>=0.4.4
 # 字幕輸出
 webvtt-py>=0.4.6
 # 簡體 → 繁體（台灣用語）轉換，確保字幕為繁中
