@@ -19,14 +19,17 @@ macOS（Apple Silicon）專用的字幕與聽打工具：**影片 → 人聲分�
 
 | 資料夾 | 用途 |
 |---|---|
-| `import/` | 放要加字幕的影片/音檔；不帶參數執行時 TUI 從這裡選 |
-| `output/` | 字幕輸出位置（預設） |
+| `import/` | 放要處理的影片/音檔；不帶參數執行時 TUI 從這裡選 |
+| `output/` | 字幕與文字稿的輸出位置（預設） |
+| `skills/transcribe-audio/` | 給 AI agent 叫用的 skill（說明 + 入口腳本） |
 
 ## 環境需求
 
 - Apple Silicon（M 系列）+ macOS
 - Python 3.12
 - ffmpeg（`brew install ffmpeg`）
+- 網路：**只有第一次**用某個模型時需要下載權重（Whisper large-v3 約 3 GB、
+  Qwen3-ASR 0.6B 約 1.2 GB），之後全離線執行。
 
 ## 安裝
 
@@ -136,12 +139,16 @@ skills/transcribe-audio/scripts/transcribe.sh 影片.mp4 --dictation --language 
 
 ### 長音檔輔助工具
 
+專案根目錄下的獨立腳本（用 `.venv/bin/python` 執行）：
+
 | 腳本 | 用途 |
 |---|---|
-| `check_hallucination.py` | 檢查 srt 有沒有跳針（同句重複 >3 次） |
-| `split_by_silence.py` | 依停頓點把長音檔切成約每 10 分鐘一段 |
-| `merge_chunks.py` | 清理分段結果（同句重複保留首次）並合併成一份 srt |
+| `check_hallucination.py` | 檢查 srt 有沒有跳針（同句重複 >3 次）；**驗收必跑** |
+| `split_by_silence.py` | 依停頓點把長音檔切成約每 10 分鐘一段，不切斷句子 |
+| `merge_chunks.py` | 清理分段結果（同句重複保留首次）並補上時間偏移合併成一份 |
 | `srt_zhTW.py` | srt 簡轉繁（保留「台」不轉「臺」） |
+| `clean_loop.py` | 清掉 srt 裡的重複片段與空條目 |
+| `batch_uz.sh` | 批次處理一整個資料夾的 P01.mp4（turbo 辨識→檢查→簡轉繁） |
 
 > 燒錄字幕（內嵌字幕，白字黑邊、PingFang TC）走 TUI 的「燒錄字幕」路線，不是參數。
 
@@ -161,16 +168,35 @@ skills/transcribe-audio/scripts/transcribe.sh 影片.mp4 --dictation --language 
 
 ### 繁體中文輸出
 
-Whisper 對中文常輸出簡體，本工具預設用 **OpenCC（s2twp）** 把中文字幕轉成
+**Whisper** 對中文常輸出簡體，本工具預設用 **OpenCC（s2twp）** 把中文結果轉成
 **繁體（台灣用語）**，例如「信息→資訊、視頻→影片、軟件→軟體」。
 只在偵測語言為中文時轉換，不影響其他語言；加 `--no-zhtw` 可關閉。
+
+Qwen3-ASR 輸出的同樣是簡體，走同一道轉換。
 
 ## 設定
 
 可用環境變數或 `.env`（複製 `.env.example`）覆寫預設，詳見 `config.py`。
+常用的幾個：
+
+| 變數 | 預設 | 說明 |
+|---|---|---|
+| `ASR_ENGINE` | `whisper` | 預設引擎；中文專案可設 `qwen` |
+| `QWEN_MODEL` | `Qwen/Qwen3-ASR-0.6B` | Qwen 模型 |
+| `WHISPER_MODEL` | `mlx-community/whisper-large-v3-mlx` | Whisper 模型 |
+| `WHISPER_LANGUAGE` | （空＝自動偵測） | 語言碼 |
+| `DEFAULT_FORMAT` | `vtt` | `vtt` / `srt` / `both` / `txt` |
+| `CONVERT_TO_TW` | `1` | 是否簡轉繁 |
 
 ## 流程
 
 ```
-input → ffmpeg 抽音軌(stereo/44.1k) → Demucs 取人聲 → mlx-whisper 辨識 → VTT/SRT
+                         ┌─ Whisper（英文）──┐
+輸入 → 抽音軌 → 人聲分離 ─┤                    ├→ VTT / SRT / 純文字稿
+                         └─ Qwen3-ASR（中文）┘
 ```
+
+1. **抽音軌**：ffmpeg → 立體聲 44.1 kHz WAV（pcm_s16le）
+2. **人聲分離**（可選）：Demucs 取人聲，背景音樂或雜音重時建議開
+3. **語音辨識**：依引擎走 Whisper 或 Qwen3-ASR
+4. **輸出**：字幕（含時間軸）或聽打文字稿（一句一行）
